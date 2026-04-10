@@ -1,7 +1,9 @@
-import os
 import json
+import os
 import queue
 import time
+from pathlib import Path
+
 import sounddevice as sd
 from vosk import Model, KaldiRecognizer, SetLogLevel
 
@@ -9,14 +11,15 @@ SetLogLevel(-1)  # suppress Vosk internal logs
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 
-WAKE_WORD   = "jarvis"   # primary trigger — change to "laysan" once tuned
+WAKE_WORD   = "laysan"   # primary trigger — change to "laysan" once tuned
 SAMPLE_RATE = 16000
 BLOCK_SIZE  = 4000       # 250ms chunks — faster response than 8000
 MIC_INDEX   = None       # None = system default
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
 MODELS = {
-    "en": "models/vosk-model-en-us-0.22",
-    "ru": "models/vosk-model-small-ru-0.22",
+    "en": str(ROOT_DIR / "models" / "vosk-model-en-us-0.22"),
+    "ru": str(ROOT_DIR / "models" / "vosk-model-small-ru-0.22"),
 }
 
 PRIMARY_LANG   = "en"
