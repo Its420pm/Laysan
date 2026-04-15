@@ -17,6 +17,22 @@ GAME_KEYWORDS = {
 }
 
 
+def launch_steam():
+    """Open Steam normally without Big Picture."""
+    if not os.path.exists(STEAM_PATH):
+        pyautogui.hotkey('win')
+        time.sleep(0.8)
+        pyautogui.write("Steam", interval=0.05)
+        time.sleep(1)
+        pyautogui.press('enter')
+        time.sleep(5)
+    else:
+        subprocess.Popen([STEAM_PATH])
+        time.sleep(5)
+
+    return "Steam is open. Ready when you are."
+
+
 def launch_steam_big_picture():
     """Open Steam in Big Picture mode (TV/controller-friendly fullscreen UI)."""
     if not os.path.exists(STEAM_PATH):
@@ -91,6 +107,9 @@ def activate_game_mode(command: str) -> str:
     'I wanna play', 'let's game', 'open [game name]'
     """
     command = command.lower()
+
+    if "steam" in command:
+        return launch_steam()
 
     # Detect specific game
     for keyword, full_name in GAME_KEYWORDS.items():

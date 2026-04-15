@@ -1,5 +1,5 @@
 import datetime
-from logging import root
+import re
 import time
 import threading
 import json
@@ -37,9 +37,40 @@ def save_alarms():
 # ⏰ Установка будильника
 # ========================
 
+def parse_alarm_time(time_str: str) -> datetime.datetime:
+    text = time_str.lower().strip()
+    text = text.replace("at ", "").replace("to ", "").replace("for ", "")
+    text = text.replace(".", "")
+
+    # Direct 12-hour format with am/pm
+    match = re.search(r'^(\d{1,2}):(\d{2})\s*(am|pm)$', text)
+    if match:
+        hour = int(match.group(1))
+        minute = int(match.group(2))
+        period = match.group(3)
+        return datetime.datetime.strptime(f"{hour}:{minute} {period}", "%I:%M %p")
+
+    # Hour-only 12-hour format
+    match = re.search(r'^(\d{1,2})\s*(am|pm)$', text)
+    if match:
+        hour = int(match.group(1))
+        minute = 0
+        period = match.group(2)
+        return datetime.datetime.strptime(f"{hour}:{minute} {period}", "%I:%M %p")
+
+    # 24-hour format with colon
+    match = re.search(r'^(\d{1,2}):(\d{2})$', text)
+    if match:
+        hour = int(match.group(1))
+        minute = int(match.group(2))
+        return datetime.datetime.strptime(f"{hour}:{minute}", "%H:%M")
+
+    raise ValueError("Invalid time format")
+
+
 def set_alarm(time_str):
     try:
-        alarm_time = datetime.datetime.strptime(time_str, "%H:%M")
+        alarm_time = parse_alarm_time(time_str)
         now = datetime.datetime.now()
 
         alarm_time = alarm_time.replace(
@@ -59,7 +90,7 @@ def set_alarm(time_str):
         threading.Thread(target=wait_for_alarm, args=(alarm_time,), daemon=True).start()
 
     except ValueError:
-        print("❌ Invalid format. Use HH:MM")
+        print("❌ Invalid format. Use 07:30, 7:30 am, or 8 am")
 
 
 # ========================

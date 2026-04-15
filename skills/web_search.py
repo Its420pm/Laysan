@@ -1,6 +1,8 @@
+import re
 import requests
 from bs4 import BeautifulSoup
 import urllib.parse
+import webbrowser
 
 HEADERS = {
     "User-Agent": (
@@ -67,12 +69,21 @@ def _summarize_results(results: list[dict], query: str) -> str:
 
 # ── Specific search types ─────────────────────────────────────────────────────
 
+def _open_search_in_browser(query: str) -> str:
+    encoded = urllib.parse.quote(query)
+    url = f"https://www.google.com/search?q={encoded}"
+    webbrowser.open(url)
+    return url
+
+
 def search_general(query: str) -> str:
+    _open_search_in_browser(query)
     results = _google_search(query)
     return _summarize_results(results, query)
 
 
 def search_news(topic: str) -> str:
+    _open_search_in_browser(topic + ' news today')
     results = _google_search(f"{topic} news today")
     if not results:
         return f"No recent news found for {topic}."
@@ -82,12 +93,14 @@ def search_news(topic: str) -> str:
 
 
 def search_definition(word: str) -> str:
+    _open_search_in_browser(f"define {word}")
     results = _google_search(f"define {word}")
     return _summarize_results(results, word)
 
 
 def search_calculation(expr: str) -> str:
     """For math questions — Google returns the answer directly."""
+    _open_search_in_browser(expr)
     results = _google_search(expr)
     return _summarize_results(results, expr)
 
@@ -95,9 +108,16 @@ def search_calculation(expr: str) -> str:
 # ── Main handler ──────────────────────────────────────────────────────────────
 
 def handle_search(query: str) -> str:
-    q = query.lower().strip()
+    q = query.strip()
+    q_lower = q.lower()
 
-    if any(w in q for w in ["news", "latest", "today", "happened"]):
+    if " in google" in q_lower or q_lower.startswith("google "):
+        cleaned = re.sub(r'\s+in google\b', '', q, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(r'^google\s+', '', cleaned, flags=re.IGNORECASE).strip()
+        _open_search_in_browser(cleaned)
+        return f"Opened Google and searched for {cleaned}."
+
+    if any(w in q_lower for w in ["news", "latest", "today", "happened"]):
         return search_news(query)
 
     elif any(w in q for w in ["what is", "define", "meaning of", "what does"]):

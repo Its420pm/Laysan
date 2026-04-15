@@ -23,7 +23,7 @@ def get_location() -> dict:
     except Exception as e:
         print(f"   ❌ Location error: {e}")
 
-    # Fallback: hardcode your city
+    # Fallback: hardcode your city to Shymkent
     return {
         "city":    "Shymkent",
         "region":  "Turkestan",
@@ -98,6 +98,7 @@ def get_forecast(city: str = None) -> str:
 
 def get_time() -> str:
     now = datetime.now()
+    
     return f"It's {now.strftime('%H:%M')} right now."
 
 

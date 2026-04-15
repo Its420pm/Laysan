@@ -1,5 +1,7 @@
 import sys
 import time
+
+from click import command
 from core.listener import load_all_models, listen_for_wake_word, listen_for_command
 from core.speaker  import speak, speak_async
 from core.brain    import process_command
@@ -9,7 +11,10 @@ from skills.music          import handle_music
 from skills.desktop        import handle_desktop
 from skills.web_search     import handle_search
 from skills.location       import handle_location
-
+from skills.alarm import set_alarm
+import re
+from skills.alarm import load_alarms
+load_alarms()
 
 # ── Status display ─────────────────────────────────────────────────────────────
 
@@ -128,7 +133,16 @@ def handle_command(user_text: str):
     set_status("speaking")
     speak(reply)
 
+    if "set alarm" in command:
+        match = re.search(r'\b(\d{1,2}:\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:am|pm))\b', command, re.IGNORECASE)
 
+        if match:
+            set_alarm(match.group(1))
+            print("Alarm set")
+        else:
+            print("Say time like 07:30 or 7:30 am")
+
+    # остальные команды
 # ── Main loop ──────────────────────────────────────────────────────────────────
 
 def main():
@@ -175,6 +189,9 @@ def main():
         set_status("sleeping")
         print()   # newline so next status line is clean
 
+
+if __name__ == "__main__":
+    main()
 
 if __name__ == "__main__":
     try:
