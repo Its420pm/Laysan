@@ -8,8 +8,9 @@ import pygame
 import tkinter as tk
 from config_devices import ALARMS
 
-ALARMS_FILE = ALARMS.get("file", "alarms.json")
-ALARM_SOUND = ALARMS.get("mp3", "alarm.mp3")
+BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+ALARMS_FILE = os.path.join(BASE_DIR, ALARMS.get("file", "alarms.json"))
+ALARM_SOUND = os.path.join(BASE_DIR, ALARMS.get("mp3", "alarm.mp3"))
 alarms = []
 
 
@@ -70,29 +71,51 @@ def parse_alarm_time(time_str: str) -> datetime.datetime:
     raise ValueError("Invalid time format")
 
 
+def parse_alarm_time_string(time_str: str) -> datetime.datetime:
+    text = time_str.lower().strip()
+    text = text.replace(".", "")
+    text = re.sub(r'\b(set alarm|seted alarm|seted|set|alarm|for|in|at|to)\b', '', text)
+    text = text.strip()
+
+    now = datetime.datetime.now()
+
+    duration_match = re.search(r'(\d+)\s*(seconds|second|sec|s)\b', text)
+    if duration_match:
+        seconds = int(duration_match.group(1))
+        return now + datetime.timedelta(seconds=seconds)
+
+    duration_match = re.search(r'(\d+)\s*(minutes|minute|min|m)\b', text)
+    if duration_match:
+        minutes = int(duration_match.group(1))
+        return now + datetime.timedelta(minutes=minutes)
+
+    duration_match = re.search(r'(\d+)\s*(hours|hour|hr|h)\b', text)
+    if duration_match:
+        hours = int(duration_match.group(1))
+        return now + datetime.timedelta(hours=hours)
+
+    # Fallback to normal time parsing
+    return parse_alarm_time(text)
+
+
 def set_alarm(time_str):
     try:
-        alarm_time = parse_alarm_time(time_str)
-        now = datetime.datetime.now()
-
-        alarm_time = alarm_time.replace(
-            year=now.year,
-            month=now.month,
-            day=now.day
-        )
-
-        if alarm_time < now:
-            alarm_time += datetime.timedelta(days=1)
-
-        alarms.append(alarm_time)
-        save_alarms()
-
-        print(f"⏰ Alarm set for {alarm_time.strftime('%H:%M')}")
-
-        threading.Thread(target=wait_for_alarm, args=(alarm_time,), daemon=True).start()
-
+        alarm_time = parse_alarm_time_string(time_str)
     except ValueError:
-        print("Invalid format. Use 07:30, 7:30 am, or 8 am")
+        print("Invalid format. Use 07:30, 7:30 am, 8 am, or set alarm for 10 minutes")
+        return
+
+    now = datetime.datetime.now()
+    if alarm_time <= now:
+        alarm_time += datetime.timedelta(days=1)
+
+    alarms.append(alarm_time)
+    save_alarms()
+
+    print(f"Alarm set for {alarm_time.strftime('%H:%M')}")
+    print(f"I will remind you at {alarm_time.strftime('%H:%M')}.")
+
+    threading.Thread(target=wait_for_alarm, args=(alarm_time,), daemon=True).start()
 
 
 # ========================
@@ -113,6 +136,7 @@ def wait_for_alarm(alarm_time):
 
 def trigger_alarm(alarm_time):
     print("WAKE UP!")
+    print(f"Alarm is ringing now at {alarm_time.strftime('%H:%M')}.")
 
     # Remove from list
     if alarm_time in alarms:
@@ -130,9 +154,8 @@ def trigger_alarm(alarm_time):
 
 def play_sound():
     pygame.init()
-    pygame.mixer.init()
-
     try:
+        pygame.mixer.init()
         pygame.mixer.music.load(ALARM_SOUND)
         pygame.mixer.music.set_volume(1.0)
         pygame.mixer.music.play(-1)
@@ -142,6 +165,21 @@ def play_sound():
     except FileNotFoundError:
         print(f"Alarm sound not found: {ALARM_SOUND}")
         print("   Make sure alarm.mp3 is in the project root directory")
+        fallback_beep()
+    except pygame.error as e:
+        print(f"Could not play alarm sound: {e}")
+        print("   Falling back to system beep.")
+        fallback_beep()
+
+
+def fallback_beep():
+    try:
+        import winsound
+        for _ in range(10):
+            winsound.Beep(1000, 600)
+            time.sleep(0.1)
+    except Exception:
+        print("Fallback beep failed. Please replace alarm.mp3 with a valid sound file.")
 
 
 # ========================
@@ -175,9 +213,45 @@ def handle(action: dict) -> str:
 
     if action_type == "set" and time_str:
         set_alarm(time_str)
-        return f"Alarm set for {time_str}"
+        return f"Set alarm for {time_str}"
     elif action_type == "load":
         load_alarms()
         return f"Loaded {len(alarms)} alarm(s)"
     else:
         return "Unknown alarm action"
+
+
+def parse_command(command: str) -> dict:
+    text = command.strip().lower()
+    if text.startswith("set alarm") or text.startswith("seted alarm"):
+        cleaned = re.sub(r'^set(ed)? alarm( for)?\s*', '', text).strip()
+        return {"action": "set", "time": cleaned}
+    if text.startswith("load") or text.startswith("load alarms"):
+        return {"action": "load", "time": ""}
+    if text in ["exit", "quit", "stop"]:
+        return {"action": "exit"}
+    return {"action": "unknown", "time": text}
+
+
+if __name__ == "__main__":
+    print("Alarm terminal ready. Type commands like: set alarm for 10 minutes")
+    load_alarms()
+    while True:
+        try:
+            command = input("> ").strip()
+        except EOFError:
+            break
+
+        if not command:
+            continue
+
+        parsed = parse_command(command)
+        if parsed["action"] == "exit":
+            print("Goodbye.")
+            break
+        elif parsed["action"] == "unknown":
+            print("Unknown command. Try: set alarm for 10 minutes, load alarms, exit")
+            continue
+
+        result = handle(parsed)
+        print(result)
