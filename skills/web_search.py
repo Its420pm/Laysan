@@ -1,6 +1,8 @@
+import re
 import requests
 from bs4 import BeautifulSoup
 import urllib.parse
+import webbrowser
 
 HEADERS = {
     "User-Agent": (
@@ -67,37 +69,47 @@ def _summarize_results(results: list[dict], query: str) -> str:
 
 # ── Specific search types ─────────────────────────────────────────────────────
 
+def _open_search_in_browser(query: str) -> str:
+    encoded = urllib.parse.quote(query)
+    url = f"https://www.google.com/search?q={encoded}"
+    webbrowser.open(url)
+    return url
+
+
 def search_general(query: str) -> str:
-    results = _google_search(query)
-    return _summarize_results(results, query)
+    _open_search_in_browser(query)
+    return "Searching now."
 
 
 def search_news(topic: str) -> str:
-    results = _google_search(f"{topic} news today")
-    if not results:
-        return f"No recent news found for {topic}."
-    # Return top 2 headlines
-    headlines = [r["title"] for r in results[:2]]
-    return "Here's what I found. " + ". Also, ".join(headlines) + "."
+    _open_search_in_browser(topic + ' news today')
+    return "Finding news."
 
 
 def search_definition(word: str) -> str:
-    results = _google_search(f"define {word}")
-    return _summarize_results(results, word)
+    _open_search_in_browser(f"define {word}")
+    return f"Looking up {word}."
 
 
 def search_calculation(expr: str) -> str:
     """For math questions — Google returns the answer directly."""
-    results = _google_search(expr)
-    return _summarize_results(results, expr)
+    _open_search_in_browser(expr)
+    return "Calculating."
 
 
 # ── Main handler ──────────────────────────────────────────────────────────────
 
 def handle_search(query: str) -> str:
-    q = query.lower().strip()
+    q = query.strip()
+    q_lower = q.lower()
 
-    if any(w in q for w in ["news", "latest", "today", "happened"]):
+    if " in google" in q_lower or q_lower.startswith("google "):
+        cleaned = re.sub(r'\s+in google\b', '', q, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(r'^google\s+', '', cleaned, flags=re.IGNORECASE).strip()
+        _open_search_in_browser(cleaned)
+        return f"Opened Google and searched for {cleaned}."
+
+    if any(w in q_lower for w in ["news", "latest", "today", "happened"]):
         return search_news(query)
 
     elif any(w in q for w in ["what is", "define", "meaning of", "what does"]):
@@ -110,3 +122,13 @@ def handle_search(query: str) -> str:
 
     else:
         return search_general(query)
+
+
+# ── Wrapper for router ────────────────────────────────────────────────────────
+
+def handle(action: dict) -> str:
+    """Handle web search commands from router"""
+    query = action.get("query", "")
+    if not query:
+        return "No search query provided"
+    return handle_search(query)

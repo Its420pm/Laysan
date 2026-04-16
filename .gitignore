@@ -21,3 +21,14 @@ venv/
 # Project-specific folders
 assets/screenshots/
 models/
+
+# Cache files
+.cache
+.pytest_cache/
+.mypy_cache/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo

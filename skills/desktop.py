@@ -5,23 +5,10 @@ import pyautogui
 from ctypes import cast, POINTER
 from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+from config_devices import APPS
 
 # ── App registry ──────────────────────────────────────────────────────────────
-# Add any app you want Laysan to open here
-
-APPS = {
-    "chrome":       r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    "firefox":      r"C:\Program Files\Mozilla Firefox\firefox.exe",
-    "spotify":      r"C:\Users\%USERNAME%\AppData\Roaming\Spotify\Spotify.exe",
-    "telegram":     r"C:\Users\%USERNAME%\AppData\Roaming\Telegram Desktop\Telegram.exe",
-    "whatsapp":     r"C:\Users\%USERNAME%\AppData\Local\WhatsApp\WhatsApp.exe",
-    "steam":        r"C:\Program Files (x86)\Steam\steam.exe",
-    "notepad":      "notepad.exe",
-    "explorer":     "explorer.exe",
-    "calculator":   "calc.exe",
-    "settings":     "ms-settings:",        # Windows Settings
-    "task manager": "taskmgr.exe",
-}
+# Loaded from config_devices.py for portability across devices
 
 
 # ── Volume control via pycaw ──────────────────────────────────────────────────
@@ -35,18 +22,18 @@ def volume_up(step: float = 0.1) -> str:
     vol = _get_volume_interface()
     current = vol.GetMasterVolumeLevelScalar()
     vol.SetMasterVolumeLevelScalar(min(1.0, current + step), None)
-    return f"Volume up — now at {int(min(1.0, current + step) * 100)}%."
+    return "Volume up."
 
 def volume_down(step: float = 0.1) -> str:
     vol = _get_volume_interface()
     current = vol.GetMasterVolumeLevelScalar()
     vol.SetMasterVolumeLevelScalar(max(0.0, current - step), None)
-    return f"Volume down — now at {int(max(0.0, current - step) * 100)}%."
+    return "Volume down."
 
 def volume_set(percent: int) -> str:
     vol = _get_volume_interface()
     vol.SetMasterVolumeLevelScalar(max(0.0, min(1.0, percent / 100)), None)
-    return f"Volume set to {percent}%."
+    return f"Volume {percent}%."
 
 def volume_mute() -> str:
     vol = _get_volume_interface()
@@ -66,11 +53,15 @@ def open_app(app_name: str) -> str:
     path = APPS.get(app_name)
 
     if path:
-        expanded = os.path.expandvars(path)
-        if path.startswith("ms-"):           # Windows URI scheme
+        expanded = os.path.expandvars(path) if isinstance(path, str) else path
+        if isinstance(path, str) and path.startswith("ms-"):           # Windows URI scheme
             os.startfile(expanded)
         else:
-            subprocess.Popen(expanded)
+            if os.path.exists(expanded):
+                subprocess.Popen(expanded)
+            else:
+                print(f"   ⚠️ Application not found: {app_name}")
+                return f"{app_name} not found."
         return f"Opening {app_name}."
 
     # Fallback: Windows search
@@ -79,7 +70,7 @@ def open_app(app_name: str) -> str:
     pyautogui.write(app_name, interval=0.05)
     time.sleep(1)
     pyautogui.press('enter')
-    return f"Searching for {app_name} and opening it."
+    return f"Opening {app_name}."
 
 
 # ── System actions ────────────────────────────────────────────────────────────
@@ -133,3 +124,10 @@ def handle_desktop(d: dict) -> str:
         return show_desktop()
 
     return f"Desktop action '{action}' not recognized."
+
+
+# ── Wrapper for router ────────────────────────────────────────────────────────
+
+def handle(action: dict) -> str:
+    """Wrapper function called from router"""
+    return handle_desktop(action)

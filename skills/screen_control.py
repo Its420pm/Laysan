@@ -4,18 +4,13 @@ import pyperclip
 import subprocess
 import time
 import os
+from config_devices import APPS
 
 pyautogui.PAUSE = 0.5          # small delay between actions — more reliable
 pyautogui.FAILSAFE = True      # move mouse to top-left corner to abort
 
-# ── App launch paths (edit these for your PC) ──────────────────────────────
-APP_PATHS = {
-    "whatsapp":  r"C:\Users\%USERNAME%\AppData\Local\WhatsApp\WhatsApp.exe",
-    "telegram":  r"C:\Users\%USERNAME%\AppData\Roaming\Telegram Desktop\Telegram.exe",
-    "chrome":    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    "notepad":   "notepad.exe",
-    "explorer":  "explorer.exe",
-}
+# ── App launch paths ──────────────────────────────────────────────────────
+# Loaded from config_devices.py for portability
 
 def open_app(app_name: str) -> bool:
     """Open an application by name. Returns True if launched."""
@@ -30,12 +25,14 @@ def open_app(app_name: str) -> bool:
             time.sleep(1)
             return True
 
-    # Launch it
-    path = APP_PATHS.get(app_name)
+    # Launch it from config
+    path = APPS.get(app_name)
     if path:
-        subprocess.Popen(os.path.expandvars(path))
-        time.sleep(3)
-        return True
+        expanded = os.path.expandvars(path) if isinstance(path, str) else path
+        if os.path.exists(expanded):
+            subprocess.Popen(expanded)
+            time.sleep(3)
+            return True
 
     # Fallback: try Windows search
     pyautogui.hotkey('win')
@@ -89,15 +86,7 @@ def type_and_send(message: str):
 
 def execute_task(parsed: dict) -> str:
     """
-    Main entry point. Receives a parsed command dict from brain.py.
-
-    Expected format:
-    {
-    "app":     "whatsapp",
-    "action":  "message",
-    "target":  "Timur",
-    "content": "How are you?"
-    }
+    Quick execution without verbose feedback.
     """
     app     = parsed.get("app", "")
     action  = parsed.get("action", "")
@@ -111,23 +100,32 @@ def execute_task(parsed: dict) -> str:
     if target:
         search_in_app(target)
         time.sleep(1)
-        pyautogui.press('enter')   # select first result
+        pyautogui.press('enter')
         time.sleep(1)
 
     # Step 3: perform the action
     if action == "message" and content:
-        # Click the message input box (bottom of most chat apps)
         screen_w, screen_h = pyautogui.size()
         pyautogui.click(screen_w // 2, int(screen_h * 0.93))
         time.sleep(0.4)
         type_and_send(content)
-        return f"Message sent to {target} on {app}."
+        return f"Message sent."
 
     elif action == "open":
-        return f"Opened {target} in {app}."
+        return f"Opened."
 
     elif action == "click":
         find_and_click_text(target)
-        return f"Clicked {target}."
+        return f"Clicked."
 
-    return "Task completed."
+    return "Done."
+
+
+# ── Wrapper for router ────────────────────────────────────────────────────────
+
+def handle(action: dict) -> str:
+    """Handle screen control commands from router"""
+    try:
+        return execute_task(action)
+    except Exception as e:
+        return f"Error: {str(e)}"

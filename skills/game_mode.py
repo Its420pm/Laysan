@@ -2,8 +2,9 @@ import subprocess
 import pyautogui
 import time
 import os
+from config_devices import STEAM
 
-STEAM_PATH = r"C:\Program Files (x86)\Steam\steam.exe"
+STEAM_PATH = STEAM.get("path", r"C:\Program Files (x86)\Steam\steam.exe")
 
 GAME_KEYWORDS = {
     "minecraft":   "Minecraft",
@@ -17,21 +18,40 @@ GAME_KEYWORDS = {
 }
 
 
+def launch_steam():
+    """Open Steam normally without Big Picture."""
+    steam_path = os.path.expandvars(STEAM_PATH)
+    
+    try:
+        if os.path.exists(steam_path):
+            subprocess.Popen([steam_path])
+            time.sleep(5)
+            return "Steam is open. Ready when you are."
+        else:
+            # Fallback: use cmd to start steam
+            subprocess.Popen("start steam://", shell=True)
+            time.sleep(5)
+            return "Steam started. Ready when you are."
+    except Exception as e:
+        return f"Failed to launch Steam: {str(e)}"
+
+
 def launch_steam_big_picture():
     """Open Steam in Big Picture mode (TV/controller-friendly fullscreen UI)."""
-    if not os.path.exists(STEAM_PATH):
-        # Try to find Steam via Windows search fallback
-        pyautogui.hotkey('win')
-        time.sleep(0.8)
-        pyautogui.write("Steam", interval=0.05)
-        time.sleep(1)
-        pyautogui.press('enter')
-        time.sleep(5)
-    else:
-        subprocess.Popen([STEAM_PATH, "-bigpicture"])
-        time.sleep(6)
-
-    return "Steam is open in Big Picture mode. Grab your controller!"
+    steam_path = os.path.expandvars(STEAM_PATH)
+    
+    try:
+        if os.path.exists(steam_path):
+            subprocess.Popen([steam_path, "-bigpicture"])
+            time.sleep(6)
+            return "Steam is open in Big Picture mode. Grab your controller!"
+        else:
+            # Fallback: use protocol handler
+            subprocess.Popen("start steam://", shell=True)
+            time.sleep(6)
+            return "Steam started. Use Big Picture mode!"
+    except Exception as e:
+        return f"Failed to launch Steam Big Picture: {str(e)}"
 
 
 def launch_game(game_name: str) -> str:
@@ -72,17 +92,13 @@ def launch_game(game_name: str) -> str:
 
 def enable_do_not_disturb() -> str:
     """Silence Windows notifications during gaming."""
-    # Toggle Focus Assist via Action Center
-    pyautogui.hotkey('win', 'a')
-    time.sleep(0.8)
-    # Click "Focus assist" button (2nd click = Priority only, 3rd = Alarms only)
-    focus_btn = pyautogui.locateOnScreen(
-        "assets/screenshots/focus_assist.png", confidence=0.7
-    )
-    if focus_btn:
-        pyautogui.click(pyautogui.center(focus_btn))
-    pyautogui.hotkey('win', 'a')   # close Action Center
-    return "Do Not Disturb is on. No interruptions!"
+    try:
+        # Use Windows registry to enable Focus Assist
+        # Focus Assist state: 0=Off, 1=Priority, 2=Alarms only
+        os.system("reg add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\" /v \"EnableFocusAssistButton\" /t REG_DWORD /d 1 /f")
+        return "Do Not Disturb is on."
+    except:
+        return "Couldn't enable DND, but let's play!"
 
 
 def activate_game_mode(command: str) -> str:
@@ -92,14 +108,28 @@ def activate_game_mode(command: str) -> str:
     """
     command = command.lower()
 
+    if "steam" in command:
+        launch_steam()
+        return "Steam ready."
+
     # Detect specific game
     for keyword, full_name in GAME_KEYWORDS.items():
         if keyword in command:
-            dnd = enable_do_not_disturb()
-            result = launch_game(keyword)
-            return f"{dnd} {result}"
+            enable_do_not_disturb()
+            launch_game(keyword)
+            return f"Loading {keyword}."
 
     # Generic: just open Steam Big Picture
-    dnd = enable_do_not_disturb()
-    result = launch_steam_big_picture()
-    return f"{dnd} {result} Choose your game!"
+    enable_do_not_disturb()
+    launch_steam_big_picture()
+    return "Game mode on."
+
+
+# ── Wrapper for router ────────────────────────────────────────────────────────
+
+def handle(action: dict) -> str:
+    """Handle game mode commands from router"""
+    command = action.get("command", "")
+    if not command:
+        return "No game command provided"
+    return activate_game_mode(command)

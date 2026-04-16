@@ -23,7 +23,7 @@ def get_location() -> dict:
     except Exception as e:
         print(f"   ❌ Location error: {e}")
 
-    # Fallback: hardcode your city
+    # Fallback: hardcode your city to Shymkent
     return {
         "city":    "Shymkent",
         "region":  "Turkestan",
@@ -51,20 +51,13 @@ def get_weather(city: str = None) -> str:
 
         current = data["current_condition"][0]
         temp_c       = current["temp_C"]
-        feels_like   = current["FeelsLikeC"]
         description  = current["weatherDesc"][0]["value"]
-        humidity     = current["humidity"]
-        wind_kmph    = current["windspeedKmph"]
 
-        return (
-            f"In {city} right now: {description}, "
-            f"{temp_c}°C, feels like {feels_like}°C. "
-            f"Humidity {humidity}%, wind {wind_kmph} km/h."
-        )
+        return f"{description}, {temp_c}°C."
 
     except Exception as e:
         print(f"   ❌ Weather error: {e}")
-        return f"Couldn't get weather for {city} right now."
+        return f"Can't get weather."
 
 
 def get_forecast(city: str = None) -> str:
@@ -81,23 +74,22 @@ def get_forecast(city: str = None) -> str:
         days = data["weather"][:3]
         parts = []
         for day in days:
-            date     = day["date"]
             max_c    = day["maxtempC"]
             min_c    = day["mintempC"]
-            desc     = day["hourly"][4]["weatherDesc"][0]["value"]  # midday
-            parts.append(f"{date}: {desc}, {min_c}–{max_c}°C")
+            parts.append(f"{min_c}–{max_c}°C")
 
-        return "3-day forecast for " + city + ". " + ". ".join(parts) + "."
+        return "Forecast: " + ", ".join(parts) + "."
 
     except Exception as e:
         print(f"   ❌ Forecast error: {e}")
-        return f"Couldn't get forecast for {city}."
+        return f"Can't get forecast."
 
 
 # ── Time & date ───────────────────────────────────────────────────────────────
 
 def get_time() -> str:
     now = datetime.now()
+    
     return f"It's {now.strftime('%H:%M')} right now."
 
 
@@ -128,6 +120,13 @@ def handle_location(d: dict) -> str:
 
     elif action == "where":
         loc = get_location()
-        return f"You're in {loc['city']}, {loc['country']}."
+        return f"You're in {loc['city']}."
 
-    return "I didn't understand that location request."
+    return "Couldn't understand."
+
+
+# ── Wrapper for router ────────────────────────────────────────────────────────
+
+def handle(action: dict) -> str:
+    """Wrapper function called from router"""
+    return handle_location(action)
